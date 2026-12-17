@@ -1,7 +1,7 @@
 import Foundation
 
 /// Standard token rates in USD. These estimate API-equivalent usage, not subscription bills.
-struct ModelRate: Equatable {
+struct ModelRate: Equatable, Sendable {
     let input: Double        // USD per token
     let output: Double
     let cacheWrite: Double   // cache creation
@@ -19,7 +19,9 @@ struct ModelRate: Equatable {
 enum ModelPricing {
     /// Standard API prices: https://developers.openai.com/api/docs/pricing
     /// Historical GPT rates: https://developers.openai.com/api/docs/models/<model-id>
-    /// The table is a current-price estimate, not a historical invoice ledger.
+    /// Built-in fallback rates for historical models absent from models.dev and newly released
+    /// SKUs before the catalog catches up. The live `ModelPricingCatalog` takes precedence for
+    /// standard current rates once installed.
     static let table: [String: ModelRate] = [
         // Claude rates, checked 2026-09-13: https://platform.claude.com/docs/en/about-claude/pricing
         // (base input, output, 5m cache write, cache hit — the header URL above covers GPT only).
@@ -85,6 +87,32 @@ enum ModelPricing {
         "gpt-5.5-2026-04-23": "gpt-5.5",
     ]
 
+    private static let catalogLock = NSLock()
+    private static let bundledCatalog: ModelPricingCatalog = ModelPricingCatalog.bundled() ?? .empty
+    nonisolated(unsafe) private static var installedCatalog: ModelPricingCatalog?
+
+    static func install(_ catalog: ModelPricingCatalog) {
+        catalogLock.lock()
+        installedCatalog = catalog
+        catalogLock.unlock()
+    }
+
+    static func resetCatalogForTesting() {
+        catalogLock.lock()
+        installedCatalog = nil
+        catalogLock.unlock()
+    }
+
+    private static func currentCatalog() -> ModelPricingCatalog {
+        catalogLock.lock()
+        let live = installedCatalog
+        catalogLock.unlock()
+        if let live {
+            return bundledCatalog.overlaying(live)
+        }
+        return bundledCatalog
+    }
+
     private static func modelKey(_ model: String) -> String {
         var key = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         for prefix in ["openai/", "anthropic/", "google/", "models/"] where key.hasPrefix(prefix) {
@@ -96,7 +124,10 @@ enum ModelPricing {
 
     /// Compatibility for callers that only need a numeric rate. New aggregation uses
     /// estimatedCost so an unknown model remains distinguishable from a genuine zero.
-    static func rate(for model: String) -> ModelRate { table[modelKey(model)] ?? .zero }
+    static func rate(for model: String) -> ModelRate {
+        let key = modelKey(model)
+        return currentCatalog().rate(for: key) ?? table[key] ?? .zero
+    }
 
     /// One request's disjoint token buckets. Never pass daily/session aggregates here:
     /// request size controls long-context pricing. Total-only logs cannot reconstruct
@@ -105,8 +136,16 @@ enum ModelPricing {
     /// In particular Codex's Astra allowance differs from this API-equivalent estimate.
     static func estimatedCost(model: String, input: Int, output: Int,
                               cacheWrite: Int, cacheRead: Int) -> Double? {
+        guard input >= 0, output >= 0, cacheWrite >= 0, cacheRead >= 0 else { return nil }
         let key = modelKey(model)
-        guard let r = table[key], input >= 0, output >= 0, cacheWrite >= 0, cacheRead >= 0 else { return nil }
+        let catalog = currentCatalog()
+        if catalog.contains(key) {
+            return catalog.estimatedCost(
+                model: key, input: input, output: output, cacheWrite: cacheWrite, cacheRead: cacheRead
+            )
+        }
+
+        guard let r = table[key] else { return nil }
         // Zero in this column means no supported separate write rate, not free write tokens.
         guard cacheWrite == 0 || r.cacheWrite > 0 else { return nil }
         let prompt = Double(input) + Double(cacheRead) + Double(cacheWrite)

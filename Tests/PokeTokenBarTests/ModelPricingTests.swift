@@ -32,7 +32,7 @@ final class ModelPricingTests: XCTestCase {
         XCTAssertEqual(ModelPricing.rate(for: "gpt-6-sol"), .perMillion(2, 10, 2.5, 0.2))
         XCTAssertEqual(ModelPricing.rate(for: "gpt-6.1-sol"), .perMillion(2, 10, 2.5, 0.1))
         XCTAssertEqual(ModelPricing.rate(for: "gpt-6-luna"), .perMillion(0.1, 0.5, 0.125, 0.01))
-        XCTAssertEqual(ModelPricing.rate(for: "gpt-5.6-sol"), .perMillion(4, 20, 5, 0.4))
+        XCTAssertEqual(ModelPricing.rate(for: "gpt-5.6-sol"), .perMillion(5, 30, 6.25, 0.5))
         XCTAssertEqual(ModelPricing.rate(for: "gpt-5.6-terra"), .perMillion(2, 12, 2.5, 0.2))
         XCTAssertEqual(ModelPricing.rate(for: "gpt-5.6-luna"), .perMillion(0.2, 1.2, 0.25, 0.02))
         XCTAssertEqual(ModelPricing.rate(for: "gpt-5.5"), .perMillion(5, 30, 0, 0.5))
@@ -145,10 +145,10 @@ final class ModelPricingTests: XCTestCase {
 
     func testGeminiTextCacheAndLongContext() throws {
         XCTAssertEqual(ModelPricing.rate(for: "gemini-2.5-flash"), .perMillion(0.3, 2.5, 0, 0.03))
-        let at = try XCTUnwrap(ModelPricing.estimatedCost(model: "gemini-2.5-pro", input: 100_000, output: 1_000, cacheWrite: 0, cacheRead: 100_000))
-        XCTAssertEqual(at, 0.1475, accuracy: 1e-12)
-        let over = try XCTUnwrap(ModelPricing.estimatedCost(model: "gemini-2.5-pro", input: 100_001, output: 1_000, cacheWrite: 0, cacheRead: 100_000))
-        XCTAssertEqual(over, 0.2900025, accuracy: 1e-12)
+        let at = try XCTUnwrap(ModelPricing.estimatedCost(model: "gemini-3.1-pro-preview", input: 100_000, output: 1_000, cacheWrite: 0, cacheRead: 100_000))
+        XCTAssertEqual(at, 0.232, accuracy: 1e-12)
+        let over = try XCTUnwrap(ModelPricing.estimatedCost(model: "gemini-3.1-pro-preview", input: 100_001, output: 1_000, cacheWrite: 0, cacheRead: 100_000))
+        XCTAssertEqual(over, 0.458004, accuracy: 1e-12)
     }
 
     func testUnsupportedCacheWriteRateIsUnavailableInsteadOfFree() throws {
