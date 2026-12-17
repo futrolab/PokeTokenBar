@@ -694,6 +694,23 @@ struct L {
           "Deaktivierte Anbieter werden nicht gelesen. Sie fehlen in Tabs, Summen, Pokémon-Wachstum und Limits.",
           "Отключённые провайдеры не читаются. Они пропадают из вкладок, итогов, роста покемона и лимитов.", "关闭后不再读取该服务，并将其从标签页、总用量、宝可梦成长和额度中排除。")
     }
+    var estimateAntigravityCostSectionTitle: String { "Antigravity" }
+    var estimateAntigravityCostLabel: String {
+        t("API 환산 비용 (추정)", "API-equivalent (estimated)", "API換算コスト（推定）",
+          "Equivalente API (estimado)", "Équivalent API (estimé)", "Equivalente à API (estimado)",
+          "API-Äquivalent (geschätzt)", "Оценка по тарифам API", "API 等效费用（估算）")
+    }
+    var estimateAntigravityCostHint: String {
+        t("Antigravity 토큰을 표준 API 단가로 환산해 비용에 표시합니다. 포켓몬 성장·상점 재화에는 영향이 없습니다.",
+          "Estimates Antigravity token spend at standard API rates for cost display only; does not affect Pokémon growth or Shop currency.",
+          "Antigravityのトークン使用量を標準API単価で換算して表示します。ポケモンの成長やショップ通貨には影響しません。",
+          "Estima el gasto de tokens de Antigravity con tarifas API estándar solo para mostrar el coste; no afecta al crecimiento ni a la tienda.",
+          "Estime le coût des tokens Antigravity aux tarifs API standard pour l'affichage uniquement ; sans effet sur la croissance ou la boutique.",
+          "Estima o gasto de tokens do Antigravity pelas tarifas padrão de API apenas para exibição; não afeta o crescimento nem a loja.",
+          "Schätzt den Antigravity-Tokenverbrauch zu Standard-API-Preisen nur für die Kostenanzeige; beeinflusst weder Wachstum noch Shop.",
+          "Оценивает расход токенов Antigravity по стандартным тарифам API только для отображения; не влияет на рост покемона и магазин.",
+          "按标准 API 单价估算 Antigravity Token 费用，仅用于费用展示；不影响宝可梦成长或商店货币。")
+    }
     var customScanProviderLabel: String { t("프로바이더", "Provider", "プロバイダー", "Proveedor", "Fournisseur", "Provedor", "Anbieter", "Провайдер", "服务") }
     var customScanRootsLabel: String { t("추가 스캔 폴더", "Additional scan folders", "追加スキャンフォルダ", "Carpetas de escaneo adicionales", "Dossiers d'analyse supplémentaires", "Pastas extras para escanear", "Zusätzliche Scan-Ordner", "Дополнительные папки для сканирования", "额外扫描文件夹") }
     var customScanRootsHint: String {

@@ -459,9 +459,12 @@ enum LocalAntigravityUsageReader {
         let identity = responseID.map { "antigravity|\($0)" }
             ?? "antigravity|\(conversation)|\(index)"
 
-        // `response_model` names the model that answered; the rate lookup is short-circuited
-        // by the prefix, because Antigravity is a subscription and bills no per-token amount.
-        let model = AntigravityProto.string(chatModel, field: 19) ?? "unknown"
+        // `response_model` (`1.19`) names the model that answered; when absent on a populated row,
+        // fall back to the display label (`1.21`). The raw `antigravity/<model>` identifier is kept
+        // on `Entry.model` for UI while `ModelPricing` normalizes it via `AntigravityModelNormalizer`.
+        let model = AntigravityProto.string(chatModel, field: 19)
+            ?? AntigravityProto.string(chatModel, field: 21)
+            ?? "unknown"
 
         let input = AntigravityProto.tokenCount(usage, field: 2)
         let output = AntigravityProto.tokenCount(usage, field: 3)

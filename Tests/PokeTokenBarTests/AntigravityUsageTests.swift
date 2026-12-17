@@ -678,16 +678,25 @@ final class AntigravityUsageTests: XCTestCase {
 
     // MARK: - Pricing
 
-    /// Antigravity is a subscription and reports no amount, so an estimate would be an
-    /// invented bill. The prefix keeps the names out of the exact table as well — this CLI
-    /// really does call `claude-sonnet-4-6`, which the table prices.
-    func testAntigravityUsageIsNotPriced() {
-        for model in ["gemini-3.6-flash", "gemini-3-flash-e", "gemini-default", "claude-sonnet-4-6"] {
-            XCTAssertEqual(
-                ModelPricing.cost(model: "antigravity/\(model)",
-                                  input: 1_000_000, output: 1_000_000,
-                                  cacheWrite: 1_000_000, cacheRead: 1_000_000),
-                0, accuracy: 0.0000001, "antigravity/\(model) must not be priced")
+    /// Known models routed through Antigravity receive API-equivalent estimates via
+    /// `AntigravityModelNormalizer`, while unknown identities stay `nil` / `$0` fallback.
+    func testAntigravityUsagePricesKnownModelsAndLeavesUnknownUnpriced() {
+        XCTAssertGreaterThan(
+            ModelPricing.cost(model: "antigravity/gemini-3.6-flash",
+                              input: 1_000_000, output: 1_000_000,
+                              cacheWrite: 0, cacheRead: 1_000_000),
+            0, "antigravity/gemini-3.6-flash must resolve to Gemini 3.6 Flash API rates")
+        XCTAssertGreaterThan(
+            ModelPricing.cost(model: "antigravity/claude-sonnet-4-6",
+                              input: 1_000_000, output: 0,
+                              cacheWrite: 0, cacheRead: 0),
+            0, "antigravity/claude-sonnet-4-6 must resolve to Claude Sonnet 4.6 API rates")
+        for model in ["gemini-3-flash-e", "gemini-default", "unknown"] {
+            XCTAssertNil(
+                ModelPricing.estimatedCost(model: "antigravity/\(model)",
+                                           input: 1_000_000, output: 1_000_000,
+                                           cacheWrite: 0, cacheRead: 1_000_000),
+                "antigravity/\(model) must remain unpriced")
         }
         XCTAssertGreaterThan(
             ModelPricing.cost(model: "claude-sonnet-4-6", input: 1_000_000, output: 0,

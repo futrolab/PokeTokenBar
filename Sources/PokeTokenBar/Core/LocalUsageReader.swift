@@ -63,7 +63,8 @@ enum LocalUsageReader {
                 costCoverage.merge(e.costIsEstimate == true ? .estimate : .source)
             } else if e.costUnavailable != true,
                       let estimate = ModelPricing.estimatedCost(model: e.model, input: e.input, output: e.output,
-                                                                cacheWrite: e.cacheWrite, cacheRead: e.cacheRead) {
+                                                                cacheWrite: e.cacheWrite, cacheRead: e.cacheRead,
+                                                                date: e.date) {
                 cost += estimate
                 costCoverage.merge(.estimate)
             } else {

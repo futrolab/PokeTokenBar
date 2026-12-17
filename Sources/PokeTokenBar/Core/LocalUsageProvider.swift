@@ -45,10 +45,20 @@ struct LocalGeminiProvider: UsageProvider {
 /// ~/.gemini/ 라는 부모 디렉토리만 Gemini CLI 와 공유할 뿐 저장 형식이 완전히 다르다 — 대화마다
 /// SQLite 한 개, 토큰 원장은 protobuf blob 안(`LocalAntigravityUsageReader` 참고). 안 쓰면
 /// 스냅샷 미생성 → UI 미표시.
-/// The source has no cost field; unpriced usage is shown as unavailable.
+/// Token rates are API-equivalent estimates when `estimateAntigravityCost` is enabled.
 struct LocalAntigravityProvider: UsageProvider {
-    let id = "antigravity"
+    static let providerID = "antigravity"
+    let id = LocalAntigravityProvider.providerID
     let displayName = "Antigravity"
+    private let reportsCostEnabled: @Sendable () -> Bool
+
+    init(reportsCostEnabled: @escaping @Sendable () -> Bool = {
+        UserDefaults.standard.object(forKey: UsageStore.estimateAntigravityCostKey) as? Bool ?? true
+    }) {
+        self.reportsCostEnabled = reportsCostEnabled
+    }
+
+    var reportsCost: Bool { reportsCostEnabled() }
 
     func fetchDaily() async throws -> DailyUsage? {
         let entries = await LocalAntigravityUsageCache.shared.entries()

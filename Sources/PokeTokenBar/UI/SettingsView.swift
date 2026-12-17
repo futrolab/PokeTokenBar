@@ -333,6 +333,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func trackedProvidersGroup(_ store: UsageStore) -> some View {
+        @Bindable var store = store
         VStack(alignment: .leading, spacing: 6) {
             settingsSection(l.trackedProvidersSectionTitle) {
                 ForEach(Array(store.registeredProviders.enumerated()), id: \.element.id) { index, provider in
@@ -343,6 +344,13 @@ struct SettingsView: View {
                 }
             }
             Text(l.trackedProvidersHint).font(.caption2).foregroundStyle(.tertiary).padding(.leading, 4)
+            if store.registeredProviders.contains(where: { $0.id == LocalAntigravityProvider.providerID }) {
+                settingsSection(l.estimateAntigravityCostSectionTitle) {
+                    toggleRow(l.estimateAntigravityCostLabel, $store.estimateAntigravityCost,
+                              hint: l.estimateAntigravityCostHint)
+                }
+                .padding(.top, 4)
+            }
         }
     }
 

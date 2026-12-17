@@ -243,6 +243,26 @@ final class UsageStore {
     /// no companion XP, no official limits.
     private(set) var disabledProviderIDs: Set<String> = []
     static let disabledProvidersKey = "disabledProviderIDs"
+    nonisolated static let estimateAntigravityCostKey = "estimateAntigravityCost"
+
+    /// Whether Antigravity token usage participates in API-equivalent cost estimation.
+    var estimateAntigravityCost: Bool {
+        didSet {
+            defaults.set(estimateAntigravityCost, forKey: Self.estimateAntigravityCostKey)
+            for index in snapshots.indices where snapshots[index].providerID == LocalAntigravityProvider.providerID {
+                snapshots[index].reportsCost = estimateAntigravityCost
+            }
+            Task { await refresh() }
+        }
+    }
+
+    private func effectiveReportsCost(for provider: any UsageProvider) -> Bool {
+        if provider is LocalAntigravityProvider { return estimateAntigravityCost }
+        if provider.id == LocalAntigravityProvider.providerID {
+            return provider.reportsCost && estimateAntigravityCost
+        }
+        return provider.reportsCost
+    }
 
     func isProviderEnabled(_ id: String) -> Bool { !disabledProviderIDs.contains(id) }
 
@@ -949,6 +969,7 @@ final class UsageStore {
         self.defaults = defaults
         let d = defaults
         disabledProviderIDs = Set(d.stringArray(forKey: Self.disabledProvidersKey) ?? [])
+        estimateAntigravityCost = d.object(forKey: Self.estimateAntigravityCostKey) as? Bool ?? true
         refreshInterval = d.object(forKey: "refreshInterval") as? TimeInterval ?? 120
         let storedCrit = d.object(forKey: "critThreshold") as? Double ?? 95
         critThreshold = storedCrit
@@ -1200,7 +1221,7 @@ final class UsageStore {
                 monthDaily: prevMonthDaily,
                 recentDaily: prevRecentDaily,
                 fetchedAt: Date(),
-                reportsCost: provider.reportsCost,
+                reportsCost: effectiveReportsCost(for: provider),
                 lastUsage: prevLastUsage)
             // Keep history visible while phase 2 refreshes it, including on idle days.
             if snapshot.hasDisplayableUsage { newSnapshots.append(snapshot) }
@@ -1239,7 +1260,7 @@ final class UsageStore {
                             monthDaily: enrichment.periodsOK ? enrichment.monthDaily : nil,
                             recentDaily: enrichment.periodsOK ? enrichment.recentDaily : nil,
                             fetchedAt: Date(),
-                            reportsCost: provider.reportsCost,
+                            reportsCost: effectiveReportsCost(for: provider),
                             lastUsage: enrichment.periodsOK ? enrichment.lastUsage : nil)
                         if snapshot.hasDisplayableUsage { snapshots.append(snapshot) }
                     }

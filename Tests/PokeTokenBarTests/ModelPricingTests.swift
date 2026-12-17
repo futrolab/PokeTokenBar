@@ -100,7 +100,8 @@ final class ModelPricingTests: XCTestCase {
     func testUnknownNamesNeverBorrowFamilyPrices() {
         for model in ["gpt-5.3-codex-spark", "gpt-99", "codex", "codex-auto-review", "o3", "o4", "grok-codex-next",
                       "claude-opus-4-99", "claude-fable-6", "gemini-99-pro", "custom/claude-opus-4-8",
-                      "antigravity/claude-opus-4-8", "gpt-5.5-pro", "gpt-5.5-2026-99-99"] {
+                      "antigravity/unknown", "antigravity/gemini-default", "antigravity/claude-opus-4-8-c",
+                      "gpt-5.5-pro", "gpt-5.5-2026-99-99"] {
             XCTAssertNil(ModelPricing.estimatedCost(model: model, input: 100, output: 20, cacheWrite: 0, cacheRead: 40), model)
             XCTAssertEqual(ModelPricing.cost(model: model, input: 100, output: 20, cacheWrite: 0, cacheRead: 40), 0, model)
         }

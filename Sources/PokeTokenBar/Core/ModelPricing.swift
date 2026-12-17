@@ -70,6 +70,13 @@ enum ModelPricing {
         // Distinct SKU. A "flash" substring match would bill this at Flash rates.
         "gemini-2.5-flash-lite":      .perMillion(0.10, 0.40, 0, 0.01),
         "gemini-2.0-flash":           .perMillion(0.10, 0.4, 0, 0.025),
+        // Gemini 3.6 / 3.8 / 4 standard API rates (thinking tokens billed at output rate;
+        // Antigravity's `output_tokens` `1.4.3` already includes `1.4.9` thinking tokens).
+        "gemini-4-hydrogen":          .perMillion(1.50, 7.50, 0, 0.075),
+        "gemini-4-neon":              .perMillion(3.00, 15.00, 0, 0.15),
+        "gemini-4-carbon":            .perMillion(4.00, 20.00, 0, 0.20),
+        "gemini-3.6-flash":           .perMillion(1.50, 7.50, 0, 0.15),
+        "gemini-3.8-flash":           .perMillion(1.50, 7.50, 0, 0.15),
     ]
 
     // Only documented model identities and simple provider namespaces are normalized.
@@ -119,19 +126,32 @@ enum ModelPricing {
         catalogLock.unlock()
     }
 
-    private static func currentCatalog() -> ModelPricingCatalog {
+    private static func currentCatalog() -> (catalog: ModelPricingCatalog, hasLive: Bool) {
         catalogLock.lock()
         let live = installedCatalog
         catalogLock.unlock()
         if let live {
-            return bundledCatalog.overlaying(live)
+            return (bundledCatalog.overlaying(live), true)
         }
-        return bundledCatalog
+        return (bundledCatalog, false)
+    }
+
+    private static let carbonStandardEffectiveDate = utcDate(year: 2026, month: 12, day: 1)
+    private static let flash38StandardEffectiveDate = utcDate(year: 2027, month: 1, day: 1)
+
+    private static func utcDate(year: Int, month: Int, day: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
     private static func modelKey(_ model: String, catalog: ModelPricingCatalog? = nil) -> String {
         var key = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        key = ModelPricingCatalog.normalizedVendorPrefix(key)
+        if key.hasPrefix("antigravity/") {
+            key = AntigravityModelNormalizer.normalize(key)
+        } else {
+            key = ModelPricingCatalog.normalizedVendorPrefix(key)
+        }
         key = aliases[key] ?? key
         if let catalog, !catalog.contains(key), table[key] == nil, let fallback = fallbackAliases[key] {
             return fallback
@@ -139,11 +159,39 @@ enum ModelPricing {
         return key
     }
 
+    /// Historical UTC rate overrides for dated entries. Returns a rate when a historical date
+    /// precedes a documented price transition (or an unrefreshed Flash 3.6/3.8 transition).
+    /// When `date == nil` (direct call sites without a per-request timestamp), defaults to
+    /// `Date()` so callers observe the rate active at the current instant.
+    private static func historicalOrTransitionRate(
+        for key: String,
+        at date: Date?,
+        hasLiveCatalog: Bool
+    ) -> ModelRate? {
+        let effectiveDate = date ?? Date()
+        switch key {
+        case "gemini-4-carbon":
+            return effectiveDate < carbonStandardEffectiveDate
+                ? .perMillion(2.00, 10.00, 0, 0.10)
+                : nil
+        case "gemini-3.6-flash", "gemini-3.8-flash":
+            if effectiveDate < flash38StandardEffectiveDate {
+                return .perMillion(0.75, 3.75, 0, 0.075)
+            }
+            return hasLiveCatalog ? nil : table[key]
+        default:
+            return nil
+        }
+    }
+
     /// Compatibility for callers that only need a numeric rate. New aggregation uses
     /// estimatedCost so an unknown model remains distinguishable from a genuine zero.
-    static func rate(for model: String) -> ModelRate {
-        let catalog = currentCatalog()
+    static func rate(for model: String, at date: Date? = nil) -> ModelRate {
+        let (catalog, hasLive) = currentCatalog()
         let key = modelKey(model, catalog: catalog)
+        if let override = historicalOrTransitionRate(for: key, at: date, hasLiveCatalog: hasLive) {
+            return override
+        }
         return catalog.rate(for: key) ?? table[key] ?? .zero
     }
 
@@ -153,10 +201,19 @@ enum ModelPricing {
     /// Excludes Fast/Batch/Flex, regional uplift, tools, storage and subscription terms.
     /// In particular Codex's Astra allowance differs from this API-equivalent estimate.
     static func estimatedCost(model: String, input: Int, output: Int,
-                              cacheWrite: Int, cacheRead: Int) -> Double? {
+                              cacheWrite: Int, cacheRead: Int, date: Date? = nil) -> Double? {
         guard input >= 0, output >= 0, cacheWrite >= 0, cacheRead >= 0 else { return nil }
-        let catalog = currentCatalog()
+        let (catalog, hasLive) = currentCatalog()
         let key = modelKey(model, catalog: catalog)
+
+        if let override = historicalOrTransitionRate(for: key, at: date, hasLiveCatalog: hasLive) {
+            guard cacheWrite == 0 || override.cacheWrite > 0 else { return nil }
+            return Double(input) * override.input
+                + Double(cacheWrite) * override.cacheWrite
+                + Double(cacheRead) * override.cacheRead
+                + Double(output) * override.output
+        }
+
         if catalog.contains(key) {
             return catalog.estimatedCost(
                 model: key, input: input, output: output, cacheWrite: cacheWrite, cacheRead: cacheRead
