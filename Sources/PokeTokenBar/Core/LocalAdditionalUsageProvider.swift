@@ -1226,8 +1226,7 @@ enum LocalAdditionalUsageReader {
                     input: intValue(metrics["input_tokens"]),
                     output: intValue(metrics["output_tokens"]),
                     cacheWrite: intValue(metrics["cache_creation_tokens"]),
-                    cacheRead: intValue(metrics["cache_read_tokens"]),
-                    costUnavailable: true)
+                    cacheRead: intValue(metrics["cache_read_tokens"]))
             })
     }
 

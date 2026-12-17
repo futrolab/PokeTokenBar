@@ -32,7 +32,7 @@ final class DevinUsageTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(entry.total, turnTotal, "context_input_tokens must not be added again")
         XCTAssertEqual(entry.id, entryID(1))
         XCTAssertEqual(entry.model, "swe-2-max")
-        XCTAssertEqual(entry.costUnavailable, true)
+        XCTAssertEqual(entry.costUnavailable, false)
         XCTAssertNil(entry.explicitCost)
         XCTAssertEqual(entry.date, Date(timeIntervalSince1970: Double(timestamp)),
                        "created_at is epoch seconds, not milliseconds")

@@ -85,6 +85,22 @@ enum ModelPricing {
         "gpt-5.2-2025-12-11": "gpt-5.2",
         "gpt-5.4-2026-03-05": "gpt-5.4",
         "gpt-5.5-2026-04-23": "gpt-5.5",
+        // GitHub Copilot and similar routers emit dotted Claude minor versions (e.g. claude-sonnet-4.6).
+        "claude-sonnet-4.6": "claude-sonnet-4-6",
+        "claude-sonnet-4.5": "claude-sonnet-4-5-20250929",
+        "claude-haiku-4.5": "claude-haiku-4-5-20251001",
+        "claude-opus-4.5": "claude-opus-4-5-20251101",
+        "claude-opus-4.6": "claude-opus-4-6",
+        "claude-opus-4.7": "claude-opus-4-7",
+        "claude-opus-4.8": "claude-opus-4-8",
+        "claude-opus-5.5": "claude-opus-5-5",
+        "claude-sonnet-5.5": "claude-sonnet-5-5",
+        "claude-fable-5.1": "claude-fable-5-1",
+        "claude-fable-5.2": "claude-fable-5-2",
+    ]
+
+    private static let fallbackAliases: [String: String] = [
+        "gemini-3.1-pro": "gemini-3.1-pro-preview",
     ]
 
     private static let catalogLock = NSLock()
@@ -113,20 +129,22 @@ enum ModelPricing {
         return bundledCatalog
     }
 
-    private static func modelKey(_ model: String) -> String {
+    private static func modelKey(_ model: String, catalog: ModelPricingCatalog? = nil) -> String {
         var key = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        for prefix in ["openai/", "anthropic/", "google/", "models/"] where key.hasPrefix(prefix) {
-            key = String(key.dropFirst(prefix.count))
-            break
+        key = ModelPricingCatalog.normalizedVendorPrefix(key)
+        key = aliases[key] ?? key
+        if let catalog, !catalog.contains(key), table[key] == nil, let fallback = fallbackAliases[key] {
+            return fallback
         }
-        return aliases[key] ?? key
+        return key
     }
 
     /// Compatibility for callers that only need a numeric rate. New aggregation uses
     /// estimatedCost so an unknown model remains distinguishable from a genuine zero.
     static func rate(for model: String) -> ModelRate {
-        let key = modelKey(model)
-        return currentCatalog().rate(for: key) ?? table[key] ?? .zero
+        let catalog = currentCatalog()
+        let key = modelKey(model, catalog: catalog)
+        return catalog.rate(for: key) ?? table[key] ?? .zero
     }
 
     /// One request's disjoint token buckets. Never pass daily/session aggregates here:
@@ -137,8 +155,8 @@ enum ModelPricing {
     static func estimatedCost(model: String, input: Int, output: Int,
                               cacheWrite: Int, cacheRead: Int) -> Double? {
         guard input >= 0, output >= 0, cacheWrite >= 0, cacheRead >= 0 else { return nil }
-        let key = modelKey(model)
         let catalog = currentCatalog()
+        let key = modelKey(model, catalog: catalog)
         if catalog.contains(key) {
             return catalog.estimatedCost(
                 model: key, input: input, output: output, cacheWrite: cacheWrite, cacheRead: cacheRead
