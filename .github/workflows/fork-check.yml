@@ -1,0 +1,27 @@
+name: Fork Check
+
+on:
+  push:
+    branches:
+      - 'feat/**'
+  workflow_dispatch:
+
+concurrency:
+  group: fork-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & XCTest
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Run XCTest suite
+        run: swift test
